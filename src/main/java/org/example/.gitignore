@@ -1,0 +1,100 @@
+Phần 1:
+    Hãy đóng vai Software Architect.
+
+    Phân tích đoạn code TicketingService dưới góc nhìn SOLID.
+
+    Chỉ ra các vi phạm về thiết kế và đề xuất các Design Pattern phù hợp để:
+
+    quản lý loại ghế
+    quản lý khuyến mãi
+    quản lý tích điểm
+    quản lý thông báo
+
+    Mục tiêu là khi thêm chương trình mới không phải sửa hàm bookTicket().
+
+    public class TicketingService {
+        public Ticket bookTicket(User user, ShowTime show, List<Seat> seats, String discountCode) {
+            double total = 0;
+            for (Seat s : seats) {
+                if (s.getType().equals("VIP")) total += show.getBasePrice() + 20000;
+                else if (s.getType().equals("SWEETBOX")) total += show.getBasePrice() + 50000;
+                else total += show.getBasePrice();
+            }
+
+            if (discountCode != null) {
+                if (discountCode.equals("STUDENT")) total = total * 0.9;
+                else if (discountCode.equals("FESTIVAL")) total = total - 40000;
+            }
+
+            int loyaltyPoints = (int) (total / 10000);
+            user.addPoints(loyaltyPoints);
+
+            System.out.println("Push notification to user device: Ticket booked!");
+            return new Ticket(user, show, seats, total);
+        }
+    }
+
+Phần 2:
+Bạn là Senior Spring Security Architect và Backend Troubleshooting Expert chuyên xử lý sự cố Production trong hệ thống Java Spring Boot.
+
+# Nhiệm vụ
+
+Hãy thực hiện một phiên điều tra lỗi (Debug Session) như một Software Architect.
+
+Không chỉ sửa lỗi, hãy phân tích nguyên nhân gốc rễ (Root Cause Analysis), luồng hoạt động của hệ thống và đề xuất kiến trúc xử lý lỗi phù hợp cho môi trường Enterprise.
+
+# Bối cảnh
+
+Hệ thống sử dụng JWT Authentication với Spring Security.
+
+Đây là đoạn code hiện tại:
+
+package com.rikkei.security;
+
+import io.jsonwebtoken.Jwts;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.filter.OncePerRequestFilter;
+import java.io.IOException;
+
+public class JwtAuthenticationFilter extends OncePerRequestFilter {
+
+private final String SECRET_KEY = "rikkei_secret_key_super_secure_do_not_share";
+
+    @Overrideprotected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)throws ServletException, IOException {
+
+        String authHeader = request.getHeader("Authorization");
+
+        if (authHeader != null && authHeader.startsWith("Bearer ")) {
+            String token = authHeader.substring(7);
+
+            String username = Jwts.parser()
+                    .setSigningKey(SECRET_KEY)
+                    .parseClaimsJws(token)
+                    .getBody()
+                    .getSubject();
+
+            if (username != null && SecurityContextHolder.getContext().getAuthentication() == null) {
+                // Logic set Authentication vào SecurityContext (đã rút gọn)
+            }
+        }
+
+        filterChain.doFilter(request, response);
+    }
+}
+
+Khi JWT có chữ ký không hợp lệ, hệ thống sinh ra log:
+
+io.jsonwebtoken.security.SignatureException: JWT signature does not match locally computed signature.
+   at io.jsonwebtoken.impl.DefaultJwtParser.parse(DefaultJwtParser.java:381)
+   at com.rikkei.security.JwtAuthenticationFilter.doFilterInternal(JwtAuthenticationFilter.java:45)
+   at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:119)
+   ...
+
+1. Mục tiêu: tìm giải pháp để bắt lỗi này một cách tập trung, ở tầng cao nhất của ứng dụng,
+ dảm bảo mọi lỗi liên quan đến xác thục đều trả về một format Json đồng nhất
+2. Chứng minh bằng cách đưa ra các đoạn code giải pháp và giải thích tại sao không nên chỉ
+ dùng try-catch dơn thuần bên trong hàm filter
